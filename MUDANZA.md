@@ -2,6 +2,8 @@
 
 La app de licencias deja de compartir dirección con el simulador de circuitos y las otras apps de la cuenta. Así un cambio o una falla en una no toca a la otra, y los datos, la caché y la huella de los docentes quedan solo para esta app.
 
+**Estado (11/12/2026): hecha.** La app nueva está en `https://licencias-docentes-tucuman.rodolfoemanuelduran.workers.dev/` y la dirección anterior ya muestra el aviso de mudanza. En la dirección anterior ya no se ofrece instalar la app, para que nadie instale la versión vieja.
+
 Se usa **Cloudflare, plan gratis**: no tiene límite de visitas para una app como esta y no pausa el sitio por uso. La dirección queda así: `https://licencias-docentes-tucuman.TU-NOMBRE.workers.dev`.
 
 ## 1. Lo que hace Rofy (una sola vez)

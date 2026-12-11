@@ -79,7 +79,7 @@ src/screens/               pantallas; nueva/ tiene los seis pasos y la vista pre
 
 La app se publica sola en Cloudflare (plan gratis) cada vez que cambia la rama `main`: Cloudflare corre `npm run build` y publica `dist/` según `wrangler.jsonc`, con los encabezados de `public/_headers`. Así queda en su propia dirección, separada del simulador y de las otras apps de la cuenta. Los pasos para crear la cuenta y la mudanza de los datos están en `MUDANZA.md`.
 
-Cuando exista la dirección nueva, se escribe en `DIRECCION_NUEVA` (`src/lib/mudanza.ts`). Mientras esté vacía, la app no muestra ningún aviso.
+La dirección nueva está en `DIRECCION_NUEVA` (`src/lib/mudanza.ts`): `https://licencias-docentes-tucuman.rodolfoemanuelduran.workers.dev/`. Si quedara vacía, la app no muestra ningún aviso.
 
 ### Despliegue en GitHub Pages (dirección anterior)
 
