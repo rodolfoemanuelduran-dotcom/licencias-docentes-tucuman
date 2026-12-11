@@ -328,6 +328,9 @@ export default function Cuenta({ ctx, onDocente, onBloquear }: { ctx: Contexto; 
       </Seccion>
 
       <Seccion titulo="Privacidad y borrado">
+        <p className="text-sm text-slate-700">
+          Tus datos quedan guardados en este dispositivo. Si usaste una computadora de la escuela o prestada, hacé una copia de seguridad y después borrá tus datos de esa computadora.
+        </p>
         <button className="btn-sec w-full" onClick={() => ctx.irA('privacidad')}>
           Política de privacidad
         </button>

@@ -35,9 +35,17 @@ export function iniciarActualizaciones(): void {
 /** Borra la copia guardada de la app y la baja de nuevo. Tus datos y licencias no se tocan. */
 export async function forzarActualizacion(): Promise<void> {
   if (navigator.onLine === false) throw new Error('Necesitás conexión a internet para actualizar.');
-  const registros = await navigator.serviceWorker.getRegistrations();
-  await Promise.all(registros.map((r) => r.unregister()));
-  const claves = await caches.keys();
-  await Promise.all(claves.map((k) => caches.delete(k)));
+  await borrarCopiaDeLaApp(new URL(import.meta.env.BASE_URL, window.location.href).href);
   window.location.reload();
+}
+
+/**
+ * Solo toca lo de esta app. En github.io todas las apps de la cuenta comparten el mismo sitio:
+ * borrar todo dejaba sin funcionar sin internet al simulador y a las demás.
+ */
+export async function borrarCopiaDeLaApp(alcance: string): Promise<void> {
+  const registros = await navigator.serviceWorker.getRegistrations();
+  await Promise.all(registros.filter((r) => r.scope.startsWith(alcance)).map((r) => r.unregister()));
+  const claves = await caches.keys();
+  await Promise.all(claves.filter((k) => k.includes(alcance)).map((k) => caches.delete(k)));
 }
