@@ -89,7 +89,7 @@ export default function Cuenta({ ctx, onDocente, onBloquear }: { ctx: Contexto; 
       setP1('');
       setP2('');
       await ctx.recargar();
-      ok('Listo: tus datos ahora se guardan cifrados. Anotá la contraseña: si la perdés, no se puede recuperar.');
+      ok('Listo: tus datos ahora se guardan cifrados. Anotá la contraseña en un lugar seguro y hacé una copia de seguridad: si perdés la contraseña, la copia es la única forma de recuperar tus datos.');
     });
 
   const cambiar = () =>

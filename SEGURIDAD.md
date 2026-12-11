@@ -43,3 +43,9 @@ Revisión del código de la rama `mejoras-datos-seguridad`. La app no tiene serv
 | Cuenta de GitHub robada | Publicaría una versión maliciosa que se instala sola en todos | Todo | Alta | Verificación en dos pasos en la cuenta de GitHub |
 | Dependencias | Producción: 0 vulnerabilidades. Desarrollo: 4 moderadas que solo afectan la compilación | — | Baja | — |
 | Foto enorme para colgar el celular | Podía | — | Baja | Límite de 25 MB |
+| Actualizar la app datos guardados por la versión publicada | No se pierde nada: datos y contraseñas viejas abren igual (`actualizacion.test.ts`, con una copia exacta del código publicado) | — | — | Una contraseña débil vieja no se rechaza: solo aparece un aviso en Inicio |
+| Datos ocultos en los PDF | Fechas, programa, GPS de fotos que llegan por copia, archivos o notas escondidas en PDFs adjuntos | Dónde y cuándo se sacó una foto, archivos ajenos | Baja | El parte se arma de cero sin metadatos; los PDFs adjuntos se limpian antes de copiarlos; se quita el EXIF de las fotos |
+| Botón «Actualizar la app ahora» | Borraba la copia sin conexión de todas las apps del sitio github.io | — | Baja (disponibilidad) | Ahora borra solo la de esta app |
+| Simulador de circuitos al actualizarse | Su service worker borraba la copia sin conexión de esta app | La app podía no abrir sin internet | Media (disponibilidad) | Arreglo preparado en una copia aparte del simulador |
+| Computadora prestada o de la escuela | Los datos quedan en ese navegador | Todo, si no hay contraseña | Media | Aviso en Cuenta: hacer copia y borrar al terminar. No se obliga a nada |
+| Copia falsa de la app en otra dirección | Posible: el código es público | Lo que el docente escriba ahí | Media | Compartir solo el enlace oficial; la app nunca pide datos por WhatsApp ni por correo |
