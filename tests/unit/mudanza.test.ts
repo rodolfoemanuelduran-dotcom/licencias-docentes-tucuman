@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it } from 'vitest';
 import * as publicada from './legado/db-publicada';
 import { activarCifrado, bloquear, borrarTodo, desbloquear, exportarBackup, exportarConClaveActual, guardarConfig, guardarRegistro, importarBackup, leerConfig, leerRegistro, listarRegistros } from '../../src/lib/db';
-import { DIAS_SIN_AVISO, DIRECCION_NUEVA, direccionValida, enDireccionAnterior, mostrarAvisoMudanza, mostrarTraerDatos } from '../../src/lib/mudanza';
+import { DIAS_SIN_AVISO, DIRECCION_NUEVA, direccionValida, enDireccionAnterior, mostrarAvisoMudanza, mostrarTraerDatos, ofrecerInstalar } from '../../src/lib/mudanza';
 
 const ANTERIOR = 'https://rodolfoemanuelduran-dotcom.github.io/licencias-docentes-tucuman/#/';
 const NUEVA = 'https://licencias-docentes-tucuman.ejemplo.workers.dev/';
@@ -41,6 +41,12 @@ beforeEach(async () => {
 });
 
 describe('cuándo se avisa', () => {
+  it('en la dirección anterior no se ofrece instalar la app vieja', () => {
+    expect(ofrecerInstalar(ANTERIOR, NUEVA)).toBe(false);
+    expect(ofrecerInstalar(ANTERIOR, '')).toBe(true);
+    expect(ofrecerInstalar(NUEVA, NUEVA)).toBe(true);
+  });
+
   it('sin dirección nueva cargada no se avisa nada', () => {
     expect(direccionValida(DIRECCION_NUEVA)).toBe(true);
     expect(new URL(DIRECCION_NUEVA).hostname).toBe('licencias-docentes-tucuman.rodolfoemanuelduran.workers.dev');

@@ -7,7 +7,7 @@ import { categoriaDe, type Licencia } from '../types';
 import { Aviso } from '../components/ui';
 import { debeRecordarCopia } from '../lib/almacenamiento';
 import { useInstalacion } from '../lib/instalar';
-import { mostrarAvisoMudanza, mostrarTraerDatos } from '../lib/mudanza';
+import { mostrarAvisoMudanza, mostrarTraerDatos, ofrecerInstalar } from '../lib/mudanza';
 
 const BOTONES = [
   { id: 'nueva', texto: 'Nueva licencia', sub: 'Completá el parte y descargá el PDF', icono: '📝' },
@@ -100,7 +100,7 @@ export default function Inicio({ ctx }: { ctx: Contexto }) {
           </button>
         </Aviso>
       )}
-      {!inst.instalada && (inst.puedeInstalar || inst.ios) && (
+      {ofrecerInstalar(href) && !inst.instalada && (inst.puedeInstalar || inst.ios) && (
         <Aviso>
           <span className="block font-bold">Instalá la app</span>
           {inst.ios ? (

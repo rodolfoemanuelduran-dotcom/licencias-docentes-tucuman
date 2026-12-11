@@ -47,6 +47,11 @@ export function mostrarAvisoMudanza(href: string, avisoMudanza: string, ahora: D
 }
 
 /** En la dirección nueva (o cualquier otra): ofrecer traer los datos cuando todavía no hay nada guardado. */
+/** En la dirección anterior no se ofrece instalar: se instalaría la app vieja. */
+export function ofrecerInstalar(href: string, nueva: string = DIRECCION_NUEVA): boolean {
+  return !(enDireccionAnterior(href) && direccionValida(nueva));
+}
+
 export function mostrarTraerDatos(href: string, hayDatos: boolean): boolean {
   return !enDireccionAnterior(href) && !hayDatos;
 }
