@@ -1,7 +1,8 @@
-import { useId, useRef, useState, type DragEvent } from 'react';
+import { useEffect, useId, useRef, useState, type DragEvent } from 'react';
 import { categoriaDe, type Adjunto, type CategoriaAdjunto, type Licencia } from '../types';
 import { buscarTipo } from '../lib/catalogo';
 import { procesarArchivo } from '../lib/imagen';
+import { leerConfig } from '../lib/db';
 import { Aviso } from './ui';
 
 interface Props {
@@ -144,9 +145,20 @@ export const AYUDA_SESOP = 'Captura de pantalla de la web del SESOP con el códi
 export default function Documentacion({ lic, cambiar, soloSalud = false }: Props & { soloSalud?: boolean }) {
   const tipo = buscarTipo(lic.tipoId);
   const salud = !!tipo?.sesop?.codigo;
+  const [cifrado, setCifrado] = useState(true);
+  useEffect(() => {
+    leerConfig().then((c) => setCifrado(c.cifrado));
+  }, []);
+  const hayDeSalud = lic.adjuntos.some((a) => categoriaDe(a) !== 'otro');
   if (soloSalud && !salud) return null;
   return (
     <div className="space-y-4">
+      {salud && !cifrado && hayDeSalud && (
+        <Aviso tipo="alerta">
+          El certificado médico queda guardado en este dispositivo sin contraseña: quien use tu celular o tu compu puede verlo. Te conviene activar una contraseña en{' '}
+          <strong>Cuenta → Seguridad</strong> (lo que ya cargaste queda guardado).
+        </Aviso>
+      )}
       {salud && (
         <>
           <Casilla lic={lic} cambiar={cambiar} categoria="certificado" titulo="1. Certificado médico" ayuda={AYUDA_CERTIFICADO} />

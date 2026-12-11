@@ -29,20 +29,35 @@ export function useRuta(): [string[], (r: string) => void] {
   return [ruta, ir];
 }
 
-/** Llama a `alVencer` tras `minutos` sin actividad. Con 0 minutos, no hace nada. */
+/**
+ * Llama a `alVencer` tras `minutos` sin actividad. Con 0 minutos, no hace nada.
+ * En el celular los temporizadores se frenan con la app en segundo plano: al volver se controla
+ * cuánto tiempo pasó de verdad, para que no se vean los datos antes de que se bloquee.
+ */
 export function useInactividad(minutos: number, activo: boolean, alVencer: () => void): void {
   useEffect(() => {
     if (!activo || minutos <= 0) return;
-    let t = window.setTimeout(alVencer, minutos * 60_000);
+    const ms = minutos * 60_000;
+    let ultimo = Date.now();
+    let t = window.setTimeout(alVencer, ms);
     const reiniciar = () => {
+      ultimo = Date.now();
       window.clearTimeout(t);
-      t = window.setTimeout(alVencer, minutos * 60_000);
+      t = window.setTimeout(alVencer, ms);
+    };
+    const alVolver = () => {
+      if (document.visibilityState !== 'visible') return;
+      if (Date.now() - ultimo >= ms) alVencer();
     };
     const evs = ['pointerdown', 'keydown', 'touchstart', 'scroll'];
     evs.forEach((e) => window.addEventListener(e, reiniciar, { passive: true }));
+    document.addEventListener('visibilitychange', alVolver);
+    window.addEventListener('pageshow', alVolver);
     return () => {
       window.clearTimeout(t);
       evs.forEach((e) => window.removeEventListener(e, reiniciar));
+      document.removeEventListener('visibilitychange', alVolver);
+      window.removeEventListener('pageshow', alVolver);
     };
   }, [minutos, activo, alVencer]);
 }

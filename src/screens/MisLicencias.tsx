@@ -4,7 +4,7 @@ import type { Licencia } from '../types';
 import { borrarRegistro, guardarRegistro, listarRegistros } from '../lib/db';
 import { buscarTipo, LICENCIAS } from '../lib/catalogo';
 import { formatearFecha } from '../lib/dias';
-import { descargarLicencia } from '../lib/acciones';
+import { precargarPDF, descargarLicencia } from '../lib/acciones';
 import { Aviso, Confirmar, Insignia } from '../components/ui';
 import { useEsEscritorio } from '../hooks/hooks';
 
@@ -22,6 +22,11 @@ export default function MisLicencias({ ctx }: { ctx: Contexto }) {
   const escritorio = useEsEscritorio();
 
   const cargar = useCallback(async () => setTodas(await listarRegistros<Licencia>('licencia')), []);
+  // Adelanta la descarga del generador de PDF para que esté listo al tocar Descargar o Compartir.
+  useEffect(() => {
+    void precargarPDF().catch(() => undefined);
+  }, []);
+
   useEffect(() => {
     cargar();
   }, [cargar]);

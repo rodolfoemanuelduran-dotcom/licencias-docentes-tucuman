@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { bloquear, guardarConfig, leerConfig, leerRegistro, type Config } from './lib/db';
+import { pedirPersistencia } from './lib/almacenamiento';
 import { DOCENTE_VACIO, normalizarDocente, type Docente } from './types';
 import { useInactividad, useRuta } from './hooks/hooks';
 import Shell from './components/Shell';
@@ -43,8 +44,15 @@ export default function App() {
     });
   }, [recargar]);
 
+  // Con el consentimiento dado, se pide al navegador que no borre los datos por su cuenta.
+  useEffect(() => {
+    if (config?.consentimiento) void pedirPersistencia();
+  }, [config?.consentimiento]);
+
   const bloquearAhora = useCallback(() => {
     bloquear();
+    // Los datos descifrados no quedan en memoria mientras la app está bloqueada.
+    setDocente(DOCENTE_VACIO);
     setBloqueada(true);
   }, []);
   useInactividad(config?.bloqueoMin ?? 0, !!config?.cifrado && !bloqueada, bloquearAhora);

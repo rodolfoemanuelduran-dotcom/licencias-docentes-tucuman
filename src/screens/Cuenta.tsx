@@ -11,6 +11,8 @@ import {
   guardarRegistro,
   importarBackup,
 } from '../lib/db';
+import { datosPersistentes, pedirPersistencia } from '../lib/almacenamiento';
+import { hoyISO } from '../lib/saldos';
 import { carpetaElegida, carpetaSoportada, elegirCarpeta } from '../lib/archivo';
 import FormDocente from '../components/FormDocente';
 import FirmaPad from '../components/FirmaPad';
@@ -42,8 +44,10 @@ export default function Cuenta({ ctx, onDocente, onBloquear }: { ctx: Contexto; 
   const [bPass, setBPass] = useState('');
   const [bArchivo, setBArchivo] = useState<File | null>(null);
 
+  const [persistente, setPersistente] = useState<boolean | null>(null);
   useEffect(() => {
     carpetaElegida().then(setCarpeta);
+    datosPersistentes().then(setPersistente);
   }, []);
 
   const ok = (m: string) => {
@@ -112,10 +116,13 @@ export default function Cuenta({ ctx, onDocente, onBloquear }: { ctx: Contexto; 
       const url = URL.createObjectURL(new Blob([txt], { type: 'application/json' }));
       const a = document.createElement('a');
       a.href = url;
-      a.download = `copia-licencias-${new Date().toISOString().slice(0, 10)}.json`;
+      a.download = `copia-licencias-${hoyISO()}.json`;
+      document.body.appendChild(a);
       a.click();
+      a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 10_000);
       setBackup(null);
+      await ctx.recargar();
       setBPass('');
       ok('Copia descargada. Guardala en un lugar seguro y no pierdas su contraseña.');
     });
@@ -172,7 +179,7 @@ export default function Cuenta({ ctx, onDocente, onBloquear }: { ctx: Contexto; 
               await ctx.recargar();
             })}
           />
-          <span>Recordar mi firma.</span>
+          <span>Recordar mi firma para las licencias nuevas. Cada licencia guarda la firma con la que la firmaste, para poder descargarla de nuevo.</span>
         </label>
       </Seccion>
 
@@ -264,7 +271,31 @@ export default function Cuenta({ ctx, onDocente, onBloquear }: { ctx: Contexto; 
       </Seccion>
 
       <Seccion titulo="Copia de seguridad">
-        <p className="text-base">La copia se cifra con una contraseña que elijas al exportarla. Sirve para pasar tus datos a otro dispositivo.</p>
+        <p className="text-base">La copia se cifra con una contraseña que elijas al exportarla. Sirve para pasar tus datos a otro dispositivo o recuperarlos si se borran.</p>
+        <p className="text-base">
+          {ctx.config.ultimaCopia
+            ? `Última copia: ${new Date(ctx.config.ultimaCopia).toLocaleDateString('es-AR')}.`
+            : 'Todavía no hiciste ninguna copia.'}
+        </p>
+        {persistente === false && (
+          <Aviso tipo="alerta">
+            Este navegador puede borrar tus datos si le falta espacio o si pasás días sin abrir la app. Instalá la app en la pantalla de inicio y guardá una copia
+            de vez en cuando.
+            <button
+              className="btn-sec mt-2 w-full"
+              onClick={() =>
+                correr(async () => {
+                  const ok2 = await pedirPersistencia();
+                  setPersistente(ok2);
+                  if (ok2) ok('Listo: el navegador no va a borrar tus datos por su cuenta.');
+                  else throw new Error('El navegador no lo permitió todavía. Instalá la app y volvé a probar.');
+                })
+              }
+            >
+              Pedir que no se borren
+            </button>
+          </Aviso>
+        )}
         <div className="grid gap-3 sm:grid-cols-2">
           <button className="btn-sec" onClick={() => setBackup('exportar')}>
             Exportar copia cifrada

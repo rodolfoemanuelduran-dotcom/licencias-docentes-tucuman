@@ -3,7 +3,7 @@ import type { Contexto } from '../../App';
 import { DOCENTE_VACIO, licenciaNueva, normalizarDocente, normalizarLicencia, type Docente, type Licencia } from '../../types';
 import { borrarRegistro, guardarConfig, guardarRegistro, leerRegistro } from '../../lib/db';
 import { buscarTipo } from '../../lib/catalogo';
-import { imprimirLicencia } from '../../lib/acciones';
+import { precargarPDF, imprimirLicencia } from '../../lib/acciones';
 import { validarDetalles, validarDocente, validarLicencia, type Errores } from '../../lib/validacion';
 import { useAtajos, useEsEscritorio } from '../../hooks/hooks';
 import { Aviso } from '../../components/ui';
@@ -18,6 +18,11 @@ export default function NuevaLicencia({ ctx, id, tipoInicial, onDocente }: { ctx
   const [aviso, setAviso] = useState('');
   const tocado = useRef(false);
   const escritorio = useEsEscritorio();
+
+  // Adelanta la descarga del generador de PDF para que esté listo al tocar Descargar o Compartir.
+  useEffect(() => {
+    void precargarPDF().catch(() => undefined);
+  }, []);
 
   useEffect(() => {
     (async () => {

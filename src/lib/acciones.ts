@@ -1,7 +1,19 @@
 import { categoriaDe, escuelasDeLicencia, normalizarLicencia, type CategoriaAdjunto, type Escuela, type Licencia } from '../types';
 import { buscarTipo } from './catalogo';
 import { guardarPDF, nombreArchivo } from './archivo';
-import { generarAdjuntos, generarParte, generarPDF } from './pdf/generarPDF';
+
+/**
+ * El generador de PDF (pdf-lib) es la parte más pesada de la app: se baja recién cuando hace falta,
+ * así la app abre más rápido en el celular. `precargarPDF` lo adelanta al entrar a una licencia.
+ */
+let modulo: Promise<typeof import('./pdf/generarPDF')> | null = null;
+export function precargarPDF() {
+  modulo ??= import('./pdf/generarPDF').catch((e) => {
+    modulo = null;
+    throw e;
+  });
+  return modulo;
+}
 
 export interface ArchivoPlan {
   clave: string;
@@ -40,7 +52,8 @@ export function planArchivos(licencia: Licencia): ArchivoPlan[] {
   return plan;
 }
 
-export function bytesDe(l: Licencia, a: ArchivoPlan): Promise<Uint8Array> {
+export async function bytesDe(l: Licencia, a: ArchivoPlan): Promise<Uint8Array> {
+  const { generarAdjuntos, generarParte } = await precargarPDF();
   if (a.categoria) return generarAdjuntos(l.adjuntos.filter((x) => categoriaDe(x) === a.categoria), a.titulo);
   return generarParte(l, a.escuela);
 }
@@ -76,7 +89,12 @@ export async function compartirLicencia(l: Licencia): Promise<void> {
 }
 
 /** Imprime todo junto desde un iframe oculto; si el navegador no lo permite, abre el PDF en otra pestaña. */
+export async function generarTodo(l: Licencia): Promise<Uint8Array> {
+  return (await precargarPDF()).generarPDF(l);
+}
+
 export async function imprimirLicencia(l: Licencia): Promise<void> {
+  const { generarPDF } = await precargarPDF();
   const url = URL.createObjectURL(new Blob([(await generarPDF(l)) as BlobPart], { type: 'application/pdf' }));
   const f = document.createElement('iframe');
   f.style.cssText = 'position:fixed;width:0;height:0;border:0;visibility:hidden';

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { Licencia } from '../../types';
-import { generarPDF } from '../../lib/pdf/generarPDF';
+import { generarTodo } from '../../lib/acciones';
 
 /** Vista previa en vivo: renderiza exactamente los mismos bytes que se descargan. */
 export default function VistaPreviaPDF({ licencia }: { licencia: Licencia }) {
@@ -12,7 +12,7 @@ export default function VistaPreviaPDF({ licencia }: { licencia: Licencia }) {
     let actual: string | null = null;
     const t = window.setTimeout(async () => {
       try {
-        const bytes = await generarPDF(licencia);
+        const bytes = await generarTodo(licencia);
         if (!vivo) return;
         actual = URL.createObjectURL(new Blob([bytes as BlobPart], { type: 'application/pdf' }));
         setUrl((previa) => {

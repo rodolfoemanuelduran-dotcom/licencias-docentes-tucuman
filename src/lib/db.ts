@@ -26,9 +26,11 @@ export interface Config {
   recordarDatos: boolean;
   /** Guardar la firma dibujada para reutilizarla. */
   recordarFirma: boolean;
+  /** Fecha (ISO) de la última copia de seguridad exportada, o '' si nunca se hizo. */
+  ultimaCopia: string;
 }
 
-const CONFIG_INICIAL: Config = { consentimiento: false, cifrado: false, sal: '', iteraciones: ITERACIONES, verificador: null, bloqueoMin: 5, recordarDatos: true, recordarFirma: true };
+const CONFIG_INICIAL: Config = { consentimiento: false, cifrado: false, sal: '', iteraciones: ITERACIONES, verificador: null, bloqueoMin: 5, recordarDatos: true, recordarFirma: true, ultimaCopia: '' };
 
 class BD extends Dexie {
   meta!: Table<Meta, string>;
@@ -86,9 +88,12 @@ async function abrir(r: Registro): Promise<unknown> {
 
 /** Última escritura en curso: las lecturas la esperan para no ver datos viejos (p. ej. al salir de un borrador). */
 let escrituras: Promise<unknown> = Promise.resolve();
+/** Mientras se cifra o descifra todo, las escrituras nuevas esperan: si no, podrían quedar con la clave vieja. */
+let reescritura: Promise<unknown> = Promise.resolve();
 
 export function guardarRegistro(tabla: Tabla, id: string, valor: unknown): Promise<void> {
   const p = (async () => {
+    await reescritura;
     if ((await leerConfig()).cifrado && !clave) throw new Error('La app está bloqueada.');
     await bd.registros.put({ id, tabla, ts: new Date().toISOString(), payload: await envolver(valor) });
   })();
@@ -108,23 +113,44 @@ export async function listarRegistros<T>(tabla: Tabla): Promise<T[]> {
   return Promise.all(rs.map((r) => abrir(r) as Promise<T>));
 }
 
+/** Espera los guardados pendientes: si no, un guardado automático tardío podría revivir lo que se borra. */
 export async function borrarRegistro(id: string): Promise<void> {
+  await escrituras;
   await bd.registros.delete(id);
 }
 
 export async function borrarTodo(): Promise<void> {
+  await escrituras.catch(() => undefined);
   clave = null;
   await bd.delete();
   await bd.open();
 }
 
-async function reescribir(nuevaClave: CryptoKey | null): Promise<void> {
-  const todos = await bd.registros.toArray();
-  const planos = await Promise.all(todos.map(async (r) => ({ r, v: await abrir(r) })));
-  clave = nuevaClave;
-  // El cifrado (Web Crypto) va fuera de la transacción: IndexedDB la cierra si espera algo ajeno a Dexie.
-  const nuevos = await Promise.all(planos.map(async ({ r, v }) => ({ ...r, payload: await envolver(v) })));
-  await bd.registros.bulkPut(nuevos);
+/**
+ * Vuelve a guardar todo con otra clave (o sin clave) y cambia la configuración en una sola operación.
+ * Si la app se cierra a mitad de camino, queda todo como estaba antes: nunca registros cifrados
+ * con una clave que la configuración no conoce.
+ */
+async function reescribir(nuevaClave: CryptoKey | null, cambios: Partial<Config>): Promise<void> {
+  let listo!: () => void;
+  const anterior = reescritura;
+  reescritura = new Promise<void>((ok) => (listo = ok));
+  try {
+    await anterior;
+    await escrituras;
+    const todos = await bd.registros.toArray();
+    const planos = await Promise.all(todos.map(async (r) => ({ r, v: await abrir(r) })));
+    // El cifrado (Web Crypto) va fuera de la transacción: IndexedDB la cierra si espera algo ajeno a Dexie.
+    const nuevos = await Promise.all(planos.map(async ({ r, v }) => ({ ...r, payload: nuevaClave ? await cifrar(nuevaClave, v) : v })));
+    const config = { ...(await leerConfig()), ...cambios };
+    await bd.transaction('rw', bd.registros, bd.meta, async () => {
+      await bd.registros.bulkPut(nuevos);
+      await bd.meta.put({ k: 'config', v: config });
+    });
+    clave = nuevaClave;
+  } finally {
+    listo();
+  }
 }
 
 /** Activa el cifrado con contraseña propia y cifra todo lo que ya estaba guardado. */
@@ -132,14 +158,12 @@ export async function activarCifrado(password: string): Promise<void> {
   const sal = nuevaSal();
   const k = await derivarClave(password, sal, ITERACIONES);
   const verificador = await cifrar(k, { ok: true });
-  await reescribir(k);
-  await guardarConfig({ cifrado: true, sal, iteraciones: ITERACIONES, verificador });
+  await reescribir(k, { cifrado: true, sal, iteraciones: ITERACIONES, verificador });
 }
 
 export async function desactivarCifrado(): Promise<void> {
   if (!clave) throw new Error('La app está bloqueada.');
-  await reescribir(null);
-  await guardarConfig({ cifrado: false, sal: '', verificador: null });
+  await reescribir(null, { cifrado: false, sal: '', verificador: null });
 }
 
 export async function cambiarClave(actual: string, nueva: string): Promise<void> {
@@ -147,8 +171,7 @@ export async function cambiarClave(actual: string, nueva: string): Promise<void>
   const sal = nuevaSal();
   const k = await derivarClave(nueva, sal, ITERACIONES);
   const verificador = await cifrar(k, { ok: true });
-  await reescribir(k);
-  await guardarConfig({ sal, iteraciones: ITERACIONES, verificador });
+  await reescribir(k, { sal, iteraciones: ITERACIONES, verificador });
 }
 
 /** Copia de seguridad siempre cifrada con la contraseña que se elija para el archivo. */
@@ -158,19 +181,32 @@ export async function exportarBackup(password: string): Promise<string> {
   const sal = nuevaSal();
   const k = await derivarClave(password, sal, ITERACIONES);
   const sobre = await cifrar(k, planos);
+  await guardarConfig({ ultimaCopia: new Date().toISOString() });
   return JSON.stringify({ app: 'licencias-docentes-tucuman', v: 1, sal, iteraciones: ITERACIONES, ...sobre });
 }
 
 export async function importarBackup(texto: string, password: string): Promise<number> {
-  const b = JSON.parse(texto) as { app?: string; sal: string; iteraciones: number; iv: string; data: string };
-  if (b.app !== 'licencias-docentes-tucuman') throw new Error('Este archivo no es una copia de seguridad de la app.');
-  const k = await derivarClave(password, b.sal, b.iteraciones);
+  let b: { app?: string; sal?: unknown; iteraciones?: unknown; iv?: unknown; data?: unknown };
+  try {
+    b = JSON.parse(texto);
+  } catch {
+    throw new Error('Este archivo no es una copia de seguridad de la app.');
+  }
+  const it = Number(b?.iteraciones);
+  if (b?.app !== 'licencias-docentes-tucuman' || typeof b.sal !== 'string' || typeof b.iv !== 'string' || typeof b.data !== 'string' || !Number.isInteger(it) || it < 100_000 || it > 10_000_000) {
+    throw new Error('Este archivo no es una copia de seguridad de la app.');
+  }
+  const k = await derivarClave(password, b.sal, it);
   let planos: { id: string; tabla: Tabla; valor: unknown }[];
   try {
     planos = await descifrar(k, { iv: b.iv, data: b.data });
   } catch {
     throw new Error('Contraseña incorrecta o archivo dañado.');
   }
-  for (const p of planos) await guardarRegistro(p.tabla, p.id, p.valor);
-  return planos.length;
+  const validos = Array.isArray(planos)
+    ? planos.filter((p) => p && (p.tabla === 'docente' || p.tabla === 'licencia') && typeof p.id === 'string' && p.id.length > 0 && p.id.length < 100 && p.valor && typeof p.valor === 'object')
+    : [];
+  if (!validos.length) throw new Error('La copia no tiene datos para restaurar.');
+  for (const p of validos) await guardarRegistro(p.tabla, p.id, p.valor);
+  return validos.length;
 }
