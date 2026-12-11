@@ -33,9 +33,11 @@ export interface Config {
   ultimaCopia: string;
   /** Entrada con huella o cara en este dispositivo: la clave de los datos, guardada con el secreto del lector. */
   huella: (DatosHuella & { envuelta: Sobre }) | null;
+  /** Fecha (ISO) en que el docente tocó "Más tarde" en el aviso de mudanza, o '' si nunca. */
+  avisoMudanza: string;
 }
 
-const CONFIG_INICIAL: Config = { consentimiento: false, cifrado: false, sal: '', iteraciones: ITERACIONES, verificador: null, bloqueoMin: 5, recordarDatos: true, recordarFirma: true, ultimaCopia: '', huella: null };
+const CONFIG_INICIAL: Config = { consentimiento: false, cifrado: false, sal: '', iteraciones: ITERACIONES, verificador: null, bloqueoMin: 5, recordarDatos: true, recordarFirma: true, ultimaCopia: '', huella: null, avisoMudanza: '' };
 
 class BD extends Dexie {
   meta!: Table<Meta, string>;

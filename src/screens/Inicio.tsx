@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
 import type { Contexto } from '../App';
-import { contraseñaDebil, listarRegistros } from '../lib/db';
+import { contraseñaDebil, guardarConfig, listarRegistros } from '../lib/db';
 import { buscarTipo } from '../lib/catalogo';
 import { VERSION } from '../lib/actualizacion';
 import { categoriaDe, type Licencia } from '../types';
 import { Aviso } from '../components/ui';
 import { debeRecordarCopia } from '../lib/almacenamiento';
 import { useInstalacion } from '../lib/instalar';
+import { mostrarAvisoMudanza, mostrarTraerDatos } from '../lib/mudanza';
 
 const BOTONES = [
   { id: 'nueva', texto: 'Nueva licencia', sub: 'Completá el parte y descargá el PDF', icono: '📝' },
@@ -20,10 +21,12 @@ const BOTONES = [
 export default function Inicio({ ctx }: { ctx: Contexto }) {
   const [borrador, setBorrador] = useState<Licencia | null>(null);
   const [licencias, setLicencias] = useState<Licencia[]>([]);
+  const [cargadas, setCargadas] = useState(false);
   const inst = useInstalacion();
   useEffect(() => {
     listarRegistros<Licencia>('licencia').then((ls) => {
       setLicencias(ls);
+      setCargadas(true);
       const b = ls.filter((l) => l.estado === 'borrador').sort((a, b) => b.actualizadaEn.localeCompare(a.actualizadaEn))[0];
       setBorrador(b ?? null);
     });
@@ -32,12 +35,43 @@ export default function Inicio({ ctx }: { ctx: Contexto }) {
   const finales = licencias.filter((l) => l.estado === 'final');
   const ultimoCambio = licencias.map((l) => l.actualizadaEn).sort().pop() ?? '';
   const recordarCopia = debeRecordarCopia(ctx.config.ultimaCopia, ultimoCambio, finales.length > 0);
+  const href = window.location.href;
+  const avisoMudanza = mostrarAvisoMudanza(href, ctx.config.avisoMudanza);
+  const hayDatos = licencias.length > 0 || !!(ctx.docente.dni || ctx.docente.apellido || ctx.docente.nombres);
+  const traerDatos = cargadas && mostrarTraerDatos(href, hayDatos);
+  const masTarde = async () => {
+    await guardarConfig({ avisoMudanza: new Date().toISOString() });
+    await ctx.recargar();
+  };
   const saludSinClave = !ctx.config.cifrado && licencias.some((l) => l.adjuntos?.some((a) => categoriaDe(a) !== 'otro'));
 
   return (
     <div className="mx-auto max-w-2xl space-y-4">
       <h2 className="text-2xl font-bold">¡Hola{ctx.docente.nombres ? `, ${ctx.docente.nombres.split(' ')[0]}` : ''}!</h2>
       <p className="text-base text-slate-700">Tocá una opción para empezar.</p>
+      {avisoMudanza && (
+        <Aviso>
+          <span className="block font-bold">La app tiene dirección nueva</span>
+          Es la misma app, separada de otras apps para cuidar mejor tus datos. Pasar tus licencias lleva un minuto.
+          <span className="mt-2 grid gap-2 sm:grid-cols-2">
+            <button className="btn-primario w-full" onClick={() => ctx.irA('mudanza')}>
+              Pasar mis datos
+            </button>
+            <button className="btn-sec w-full" onClick={() => void masTarde()}>
+              Más tarde
+            </button>
+          </span>
+        </Aviso>
+      )}
+      {traerDatos && (
+        <Aviso>
+          <span className="block font-bold">¿Ya usabas la app en la dirección anterior?</span>
+          Traé tus licencias y tus datos con el archivo que descargaste allá.
+          <button className="btn-sec mt-2 w-full" onClick={() => ctx.irA('mudanza')}>
+            Traer mis datos
+          </button>
+        </Aviso>
+      )}
       {recordarCopia && (
         <Aviso tipo="alerta">
           <span className="block font-bold">Hacé una copia de seguridad</span>

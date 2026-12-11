@@ -71,11 +71,17 @@ src/screens/               pantallas; nueva/ tiene los seis pasos y la vista pre
 ### Reglas del proyecto
 
 - Toda la información de licencias sale de `src/data/licencias.json`. Un registro con `"verificado": false` muestra “Verificar en Mesa de Entradas antes de presentar”.
-- Sin analítica ni scripts de terceros. CSP estricta en `index.html` y en los encabezados (`netlify.toml`, `public/_headers`), con `connect-src 'none'` en producción.
+- Sin analítica ni scripts de terceros. CSP estricta en `index.html` y en los encabezados de `public/_headers` (Cloudflare), que suman `frame-ancestors 'none'`. `connect-src 'self'` hace falta para que el service worker guarde la app para usar sin conexión.
 - Interfaz en español rioplatense (voseo).
 - Cambiar la plantilla del PDF: reemplazar solo `plantillaParte.ts` (mismo contrato `dibujarParte`).
 
-### Despliegue en GitHub Pages
+### Sitio propio en Cloudflare (dirección nueva)
+
+La app se publica sola en Cloudflare (plan gratis) cada vez que cambia la rama `main`: Cloudflare corre `npm run build` y publica `dist/` según `wrangler.jsonc`, con los encabezados de `public/_headers`. Así queda en su propia dirección, separada del simulador y de las otras apps de la cuenta. Los pasos para crear la cuenta y la mudanza de los datos están en `MUDANZA.md`.
+
+Cuando exista la dirección nueva, se escribe en `DIRECCION_NUEVA` (`src/lib/mudanza.ts`). Mientras esté vacía, la app no muestra ningún aviso.
+
+### Despliegue en GitHub Pages (dirección anterior)
 
 Pages publica la carpeta `docs/` de la rama `main` (Settings → Pages → Deploy from a branch). Para actualizar: `npm run build` y subir el contenido de `dist/` a `docs/`, primero `docs/assets` y después `docs/index.html` y `docs/sw.js`. No debe haber otro flujo de publicación: dos publicadores se pisan entre sí.
 

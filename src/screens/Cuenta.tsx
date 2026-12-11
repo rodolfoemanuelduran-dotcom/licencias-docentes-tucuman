@@ -17,7 +17,8 @@ import { huellaDisponible } from '../lib/huella';
 import { datosPersistentes, pedirPersistencia } from '../lib/almacenamiento';
 import { hoyISO } from '../lib/saldos';
 import { problemaClave } from '../lib/claves';
-import { carpetaElegida, carpetaSoportada, elegirCarpeta } from '../lib/archivo';
+import { carpetaElegida, carpetaSoportada, descargarCopia, elegirCarpeta } from '../lib/archivo';
+import { DIRECCION_NUEVA, direccionValida, enDireccionAnterior } from '../lib/mudanza';
 import FormDocente from '../components/FormDocente';
 import FirmaPad from '../components/FirmaPad';
 import { VERSION, forzarActualizacion } from '../lib/actualizacion';
@@ -137,15 +138,7 @@ export default function Cuenta({ ctx, onDocente, onBloquear }: { ctx: Contexto; 
     correr(async () => {
       const debil = problemaClave(bPass, d);
       if (debil) throw new Error(`Contraseña de la copia: ${debil}`);
-      const txt = await exportarBackup(bPass);
-      const url = URL.createObjectURL(new Blob([txt], { type: 'application/json' }));
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `copia-licencias-${hoyISO()}.json`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      descargarCopia(await exportarBackup(bPass), `copia-licencias-${hoyISO()}.json`);
       setBackup(null);
       await ctx.recargar();
       setBPass('');
@@ -352,6 +345,11 @@ export default function Cuenta({ ctx, onDocente, onBloquear }: { ctx: Contexto; 
             Restaurar una copia
           </button>
         </div>
+        {enDireccionAnterior(window.location.href) && direccionValida(DIRECCION_NUEVA) && (
+          <button className="btn-sec w-full" onClick={() => ctx.irA('mudanza')}>
+            Pasar mis datos a la dirección nueva
+          </button>
+        )}
       </Seccion>
 
       <Seccion titulo="Actualización">

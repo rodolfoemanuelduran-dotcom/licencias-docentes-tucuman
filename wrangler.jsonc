@@ -1,0 +1,10 @@
+// Sitio propio de la app en Cloudflare (gratis): solo archivos, sin servidor.
+// Cloudflare arma la app con "npm run build" y publica la carpeta dist.
+{
+  "name": "licencias-docentes-tucuman",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "single-page-application"
+  }
+}

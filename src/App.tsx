@@ -14,6 +14,7 @@ import Guia from './screens/Guia';
 import Disponibles from './screens/Disponibles';
 import Privacidad from './screens/Privacidad';
 import NuevaLicencia from './screens/nueva/NuevaLicencia';
+import Mudanza from './screens/Mudanza';
 
 export interface Contexto {
   config: Config;
@@ -103,6 +104,9 @@ export default function App() {
       break;
     case 'cuenta':
       pantalla = <Cuenta ctx={ctx} onDocente={setDocente} onBloquear={config.cifrado ? bloquearAhora : undefined} />;
+      break;
+    case 'mudanza':
+      pantalla = <Mudanza ctx={ctx} />;
       break;
     case 'privacidad':
       pantalla = <Privacidad volver={() => irA('cuenta')} />;

@@ -56,8 +56,8 @@ export async function elegirCarpeta(): Promise<string | null> {
   return h.name;
 }
 
-function descargar(bytes: Uint8Array, nombre: string): void {
-  const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: 'application/pdf' }));
+function descargar(bytes: Uint8Array | string, nombre: string, tipo = 'application/pdf'): void {
+  const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: tipo }));
   const a = document.createElement('a');
   a.href = url;
   a.download = nombre;
@@ -65,6 +65,11 @@ function descargar(bytes: Uint8Array, nombre: string): void {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
+/** Descarga la copia de seguridad (ya cifrada) como archivo .json. */
+export function descargarCopia(texto: string, nombre: string): void {
+  descargar(texto, nombre, 'application/json');
 }
 
 /** Guarda en la carpeta "Mis licencias" si hay una elegida; si no, descarga el archivo con el mismo nombre. */
