@@ -42,7 +42,8 @@ beforeEach(async () => {
 
 describe('cuándo se avisa', () => {
   it('sin dirección nueva cargada no se avisa nada', () => {
-    expect(DIRECCION_NUEVA === '' || direccionValida(DIRECCION_NUEVA)).toBe(true);
+    expect(direccionValida(DIRECCION_NUEVA)).toBe(true);
+    expect(new URL(DIRECCION_NUEVA).hostname).toBe('licencias-docentes-tucuman.rodolfoemanuelduran.workers.dev');
     expect(mostrarAvisoMudanza(ANTERIOR, '', new Date(), '')).toBe(false);
   });
 

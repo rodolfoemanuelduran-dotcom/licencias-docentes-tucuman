@@ -14,7 +14,7 @@ export const HOST_ANTERIOR = 'rodolfoemanuelduran-dotcom.github.io';
  * Dirección nueva de la app. Queda vacía hasta que el sitio nuevo exista: mientras
  * esté vacía, la app no muestra ningún aviso de mudanza.
  */
-export const DIRECCION_NUEVA = '';
+export const DIRECCION_NUEVA = 'https://licencias-docentes-tucuman.rodolfoemanuelduran.workers.dev/';
 
 /** Días que se esconde el aviso cuando el docente toca "Más tarde". */
 export const DIAS_SIN_AVISO = 14;
