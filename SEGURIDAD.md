@@ -26,3 +26,20 @@ Revisión del código de la rama `mejoras-datos-seguridad`. La app no tiene serv
 3. **Contraseña obligatoria.** Hoy es opcional. Se podría pedir al cargar el primer certificado médico (Ley 25.326, datos de salud).
 4. **Vulnerabilidades moderadas restantes** (`glob`, `minimatch` dentro de `vite-plugin-pwa`): solo se usan al compilar, nunca llegan al celular. Se resuelven cuando salga una versión nueva del plugin.
 5. **pdf-lib** no recibe actualizaciones desde 2021. No tiene fallas conocidas; si aparece alguna, la alternativa es `@cantoo/pdf-lib`.
+
+## Ataques simulados (11/12/2026, copia local con datos inventados)
+
+| Ataque | ¿Funcionó? | Qué datos expone | Gravedad | Arreglo |
+|---|---|---|---|---|
+| Otra página del mismo sitio `rodolfoemanuelduran-dotcom.github.io` lee la base | Sí, es posible: todas las páginas de esa cuenta comparten almacenamiento. El simulador de circuitos (`archivos/circuito-redes.html`) inserta el parámetro `?gen=` sin escapar, así que un enlace armado puede inyectar HTML (comprobado) y, en un navegador real, código | Todo, si no hay contraseña: DNI, domicilio, escuelas, diagnósticos, fotos de certificados, firma | Alta | Arreglar el simulador (otro repositorio, pendiente) y mudar la app a un dominio propio. Con contraseña, solo se ven datos cifrados (prueba en `ataques.test.ts`) |
+| Robar la copia de seguridad o el celular y probar contraseñas | Sí, si la contraseña es fácil: PBKDF2 600.000 ≈ 96 ms por intento en una CPU; una placa de video prueba unas 15.000 por segundo. Una de 8 números cae en unas 2 horas | Todo lo de la copia | Media | `claves.ts` rechaza contraseñas cortas, solo números, muy usadas, con DNI o nombre |
+| Copia de seguridad trucada | Modificar el cifrado: no (AES-GCM la rechaza). Una copia armada por otra persona con su propia contraseña: podía meter firmas o adjuntos falsos | Ninguno propio; podía meter contenido falso | Baja | `importar.ts` acepta solo firmas PNG en base64 y adjuntos JPG, PNG o PDF; descarta `__proto__` e identificadores raros; aviso al restaurar |
+| PDF adjunto con JavaScript o acciones automáticas | Podía pasar al parte impreso | Depende del visor de PDF | Baja | `quitarAcciones` en `pdf/adjuntos.ts` borra acciones automáticas y enlaces que no sean web o internos |
+| Inyectar código por formularios o nombres de archivo | No: React escapa todo y no hay `innerHTML` (prueba que lo vigila) | — | — | — |
+| Meter la app en un marco de otra página (clickjacking) | Antes sí (GitHub Pages no permite la cabecera que lo impide) | Engañar al docente para que toque botones | Baja | La app no se muestra dentro de un marco (`main.tsx`) |
+| Service worker y caché | No: solo guarda archivos de la app, nunca datos | — | — | — |
+| Celular perdido con la app abierta | Sin contraseña, sí: todo a la vista | Todo | Alta sin contraseña | Con contraseña se bloquea por inactividad, también al volver de otra app |
+| PDFs descargados | Quedan sin cifrar en Descargas | Lo que tenga el parte | Media | Aviso al docente; no tiene arreglo dentro de la app |
+| Cuenta de GitHub robada | Publicaría una versión maliciosa que se instala sola en todos | Todo | Alta | Verificación en dos pasos en la cuenta de GitHub |
+| Dependencias | Producción: 0 vulnerabilidades. Desarrollo: 4 moderadas que solo afectan la compilación | — | Baja | — |
+| Foto enorme para colgar el celular | Podía | — | Baja | Límite de 25 MB |

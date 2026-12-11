@@ -13,6 +13,7 @@ import {
 } from '../lib/db';
 import { datosPersistentes, pedirPersistencia } from '../lib/almacenamiento';
 import { hoyISO } from '../lib/saldos';
+import { problemaClave } from '../lib/claves';
 import { carpetaElegida, carpetaSoportada, elegirCarpeta } from '../lib/archivo';
 import FormDocente from '../components/FormDocente';
 import FirmaPad from '../components/FirmaPad';
@@ -81,7 +82,8 @@ export default function Cuenta({ ctx, onDocente, onBloquear }: { ctx: Contexto; 
 
   const proteger = () =>
     correr(async () => {
-      if (p1.length < 8) throw new Error('La contraseña debe tener al menos 8 caracteres.');
+      const debil = problemaClave(p1, d);
+      if (debil) throw new Error(debil);
       if (p1 !== p2) throw new Error('Las contraseñas no coinciden.');
       await activarCifrado(p1);
       setP1('');
@@ -92,7 +94,8 @@ export default function Cuenta({ ctx, onDocente, onBloquear }: { ctx: Contexto; 
 
   const cambiar = () =>
     correr(async () => {
-      if (p1.length < 8) throw new Error('La contraseña nueva debe tener al menos 8 caracteres.');
+      const debil = problemaClave(p1, d);
+      if (debil) throw new Error(debil);
       if (p1 !== p2) throw new Error('Las contraseñas nuevas no coinciden.');
       await cambiarClave(pActual, p1);
       setP1('');
@@ -111,7 +114,8 @@ export default function Cuenta({ ctx, onDocente, onBloquear }: { ctx: Contexto; 
 
   const exportar = () =>
     correr(async () => {
-      if (bPass.length < 8) throw new Error('Elegí una contraseña de al menos 8 caracteres para la copia.');
+      const debil = problemaClave(bPass, d);
+      if (debil) throw new Error(`Contraseña de la copia: ${debil}`);
       const txt = await exportarBackup(bPass);
       const url = URL.createObjectURL(new Blob([txt], { type: 'application/json' }));
       const a = document.createElement('a');
@@ -215,7 +219,7 @@ export default function Cuenta({ ctx, onDocente, onBloquear }: { ctx: Contexto; 
           <>
             <p className="text-base">Opcional: protegé todo con una contraseña. Los datos se guardan cifrados en tu dispositivo.</p>
             <Aviso tipo="alerta">Si perdés la contraseña, no hay forma de recuperar los datos.</Aviso>
-            <Campo etiqueta="Contraseña (mínimo 8 caracteres)">
+            <Campo etiqueta="Contraseña (12 caracteres, o letras y números mezclados)">
               {(p) => <input {...p} type="password" autoComplete="new-password" value={p1} onChange={(e) => setP1(e.target.value)} />}
             </Campo>
             <Campo etiqueta="Repetí la contraseña">
@@ -254,7 +258,7 @@ export default function Cuenta({ ctx, onDocente, onBloquear }: { ctx: Contexto; 
             <Campo etiqueta="Contraseña actual">
               {(p) => <input {...p} type="password" autoComplete="current-password" value={pActual} onChange={(e) => setPActual(e.target.value)} />}
             </Campo>
-            <Campo etiqueta="Contraseña nueva (mínimo 8 caracteres)">
+            <Campo etiqueta="Contraseña nueva (12 caracteres, o letras y números mezclados)">
               {(p) => <input {...p} type="password" autoComplete="new-password" value={p1} onChange={(e) => setP1(e.target.value)} />}
             </Campo>
             <Campo etiqueta="Repetí la contraseña nueva">
@@ -368,6 +372,9 @@ export default function Cuenta({ ctx, onDocente, onBloquear }: { ctx: Contexto; 
       {backup && (
         <Modal titulo={backup === 'exportar' ? 'Exportar copia cifrada' : 'Restaurar una copia'} onCerrar={() => setBackup(null)}>
           <div className="space-y-4">
+            {backup === 'importar' && (
+              <Aviso tipo="alerta">Restaurá solo copias que hiciste vos. Lo que traiga la copia reemplaza tus datos y las licencias guardadas con el mismo nombre interno.</Aviso>
+            )}
             {backup === 'importar' && (
               <Campo etiqueta="Archivo de la copia">
                 {(p) => <input {...p} type="file" accept="application/json,.json" onChange={(e) => setBArchivo(e.target.files?.[0] ?? null)} />}

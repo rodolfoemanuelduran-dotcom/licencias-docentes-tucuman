@@ -1,4 +1,5 @@
 import Dexie, { type Table } from 'dexie';
+import { limpiarImportado } from './importar';
 import { ITERACIONES, cifrar, derivarClave, descifrar, nuevaSal, type Sobre } from './cripto';
 
 type Tabla = 'docente' | 'licencia';
@@ -203,9 +204,10 @@ export async function importarBackup(texto: string, password: string): Promise<n
   } catch {
     throw new Error('Contraseña incorrecta o archivo dañado.');
   }
-  const validos = Array.isArray(planos)
-    ? planos.filter((p) => p && (p.tabla === 'docente' || p.tabla === 'licencia') && typeof p.id === 'string' && p.id.length > 0 && p.id.length < 100 && p.valor && typeof p.valor === 'object')
-    : [];
+  const validos = (Array.isArray(planos) ? planos : [])
+    .filter((p) => p && (p.tabla === 'docente' || p.tabla === 'licencia') && typeof p.id === 'string' && /^[\w-]{1,100}$/.test(p.id))
+    .map((p) => ({ ...p, valor: limpiarImportado(p.tabla, p.id, p.valor) }))
+    .filter((p) => p.valor !== null);
   if (!validos.length) throw new Error('La copia no tiene datos para restaurar.');
   for (const p of validos) await guardarRegistro(p.tabla, p.id, p.valor);
   return validos.length;

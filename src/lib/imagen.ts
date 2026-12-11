@@ -3,6 +3,8 @@ import { aBase64 } from './cripto';
 
 const MAX_LADO = 2200;
 const MAX_PDF = 8 * 1024 * 1024;
+/** Una foto enorme puede colgar el celular al procesarla. */
+const MAX_FOTO = 25 * 1024 * 1024;
 
 /** Reduce y recomprime la foto en el dispositivo antes de guardarla. */
 async function comprimirImagen(file: File): Promise<{ datos: string; mime: string }> {
@@ -27,6 +29,7 @@ export async function procesarArchivo(file: File): Promise<Adjunto> {
     return { id, nombre: file.name, tipo: 'pdf', mime: file.type, datos: aBase64(new Uint8Array(await file.arrayBuffer())) };
   }
   if (file.type.startsWith('image/')) {
+    if (file.size > MAX_FOTO) throw new Error('La foto pesa más de 25 MB. Probá con una más liviana.');
     const { datos, mime } = await comprimirImagen(file);
     return { id, nombre: file.name, tipo: 'imagen', mime, datos };
   }
