@@ -36,6 +36,29 @@ export async function derivarClave(password: string, sal: string, iteraciones = 
   );
 }
 
+/** Los mismos 32 bytes que usa derivarClave, para poder guardarlos protegidos por la huella o la cara. */
+export async function derivarBytes(password: string, sal: string, iteraciones = ITERACIONES): Promise<Uint8Array> {
+  const base = await crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: deBase64(sal) as BufferSource, iterations: iteraciones, hash: 'SHA-256' }, base, 256);
+  return new Uint8Array(bits);
+}
+
+export async function importarClave(bytes: Uint8Array): Promise<CryptoKey> {
+  return crypto.subtle.importKey('raw', bytes as BufferSource, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+}
+
+/** Clave para guardar la clave de los datos, a partir del secreto que entrega el lector de huella o de cara. */
+export async function claveDeSecreto(secreto: Uint8Array): Promise<CryptoKey> {
+  const base = await crypto.subtle.importKey('raw', secreto as BufferSource, 'HKDF', false, ['deriveKey']);
+  return crypto.subtle.deriveKey(
+    { name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(32) as BufferSource, info: enc.encode('licencias-docentes huella v1') as BufferSource },
+    base,
+    { name: 'AES-GCM', length: 256 },
+    false,
+    ['encrypt', 'decrypt'],
+  );
+}
+
 export async function cifrar(clave: CryptoKey, valor: unknown): Promise<Sobre> {
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const buf = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, clave, enc.encode(JSON.stringify(valor)));

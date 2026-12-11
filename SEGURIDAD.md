@@ -49,3 +49,12 @@ Revisión del código de la rama `mejoras-datos-seguridad`. La app no tiene serv
 | Simulador de circuitos al actualizarse | Su service worker borraba la copia sin conexión de esta app | La app podía no abrir sin internet | Media (disponibilidad) | Arreglo preparado en una copia aparte del simulador |
 | Computadora prestada o de la escuela | Los datos quedan en ese navegador | Todo, si no hay contraseña | Media | Aviso en Cuenta: hacer copia y borrar al terminar. No se obliga a nada |
 | Copia falsa de la app en otra dirección | Posible: el código es público | Lo que el docente escriba ahí | Media | Compartir solo el enlace oficial; la app nunca pide datos por WhatsApp ni por correo |
+
+## Entrar con huella o cara (opcional)
+
+- Usa WebAuthn con la extensión PRF: el lector entrega un secreto solo después de reconocer la huella o la cara, y con ese secreto se guarda una copia cifrada de la clave de los datos (`src/lib/huella.ts`, `activarHuella` y `desbloquearConHuella` en `db.ts`). La huella nunca sale del dispositivo.
+- La contraseña sigue funcionando siempre. Si el lector falla, se cancela, se cambia de celular o el navegador no lo permite, se entra con la contraseña.
+- Al cambiar o quitar la contraseña, la huella se desactiva y hay que volver a activarla.
+- Funciona (según el relevamiento de Corbado, agosto 2026): Android con Chrome, Edge o Samsung Internet; iPhone y iPad con iOS 18 o más nuevo (cualquier navegador); Mac con Safari 18, Chrome 132 o Firefox 139 o más nuevos; Windows 11 con la actualización de febrero 2026 y Chrome/Edge 147 o Firefox 148. No funciona en Windows 10. Donde no funciona, la app lo avisa y no cambia nada.
+- Límite: la credencial queda atada al sitio `rodolfoemanuelduran-dotcom.github.io`, que comparten todas las apps de la cuenta. Una página de ese sitio con código metido podría pedir la huella con el mismo aviso del sistema; si el docente la acepta, podría abrir los datos. Otra razón para mudar la app a un dominio propio.
+- Sin probar en un celular real: las pruebas simulan el lector.

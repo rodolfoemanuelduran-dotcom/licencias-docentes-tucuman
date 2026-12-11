@@ -1,7 +1,8 @@
 import Dexie, { type Table } from 'dexie';
 import { limpiarImportado } from './importar';
 import { problemaClave } from './claves';
-import { ITERACIONES, cifrar, derivarClave, descifrar, nuevaSal, type Sobre } from './cripto';
+import { ITERACIONES, aBase64, cifrar, claveDeSecreto, deBase64, derivarBytes, derivarClave, descifrar, importarClave, nuevaSal, type Sobre } from './cripto';
+import { crearHuella, usarHuella, type DatosHuella } from './huella';
 
 type Tabla = 'docente' | 'licencia';
 
@@ -30,9 +31,11 @@ export interface Config {
   recordarFirma: boolean;
   /** Fecha (ISO) de la última copia de seguridad exportada, o '' si nunca se hizo. */
   ultimaCopia: string;
+  /** Entrada con huella o cara en este dispositivo: la clave de los datos, guardada con el secreto del lector. */
+  huella: (DatosHuella & { envuelta: Sobre }) | null;
 }
 
-const CONFIG_INICIAL: Config = { consentimiento: false, cifrado: false, sal: '', iteraciones: ITERACIONES, verificador: null, bloqueoMin: 5, recordarDatos: true, recordarFirma: true, ultimaCopia: '' };
+const CONFIG_INICIAL: Config = { consentimiento: false, cifrado: false, sal: '', iteraciones: ITERACIONES, verificador: null, bloqueoMin: 5, recordarDatos: true, recordarFirma: true, ultimaCopia: '', huella: null };
 
 class BD extends Dexie {
   meta!: Table<Meta, string>;
@@ -167,13 +170,13 @@ export async function activarCifrado(password: string): Promise<void> {
   const sal = nuevaSal();
   const k = await derivarClave(password, sal, ITERACIONES);
   const verificador = await cifrar(k, { ok: true });
-  await reescribir(k, { cifrado: true, sal, iteraciones: ITERACIONES, verificador });
+  await reescribir(k, { cifrado: true, sal, iteraciones: ITERACIONES, verificador, huella: null });
   claveDebil = problemaClave(password) !== null;
 }
 
 export async function desactivarCifrado(): Promise<void> {
   if (!clave) throw new Error('La app está bloqueada.');
-  await reescribir(null, { cifrado: false, sal: '', verificador: null });
+  await reescribir(null, { cifrado: false, sal: '', verificador: null, huella: null });
 }
 
 export async function cambiarClave(actual: string, nueva: string): Promise<void> {
@@ -181,8 +184,47 @@ export async function cambiarClave(actual: string, nueva: string): Promise<void>
   const sal = nuevaSal();
   const k = await derivarClave(nueva, sal, ITERACIONES);
   const verificador = await cifrar(k, { ok: true });
-  await reescribir(k, { sal, iteraciones: ITERACIONES, verificador });
+  await reescribir(k, { sal, iteraciones: ITERACIONES, verificador, huella: null });
   claveDebil = problemaClave(nueva) !== null;
+}
+
+/**
+ * Activa la entrada con huella o cara. Pide la contraseña una vez para guardar la clave de los datos
+ * protegida por el lector. La contraseña sigue sirviendo siempre.
+ */
+export async function activarHuella(password: string): Promise<void> {
+  const c = await leerConfig();
+  if (!c.cifrado || !c.verificador) throw new Error('Primero protegé tus datos con una contraseña.');
+  const bytes = await derivarBytes(password, c.sal, c.iteraciones);
+  try {
+    await descifrar(await importarClave(bytes), c.verificador);
+  } catch {
+    throw new Error('Contraseña incorrecta.');
+  }
+  const { secreto, ...datos } = await crearHuella();
+  const envuelta = await cifrar(await claveDeSecreto(secreto), { k: aBase64(bytes) });
+  await guardarConfig({ huella: { ...datos, envuelta } });
+}
+
+export async function quitarHuella(): Promise<void> {
+  await guardarConfig({ huella: null });
+}
+
+/** Abre la app con la huella o la cara. Si algo falla, la contraseña sigue funcionando. */
+export async function desbloquearConHuella(): Promise<void> {
+  const c = await leerConfig();
+  if (!c.cifrado || !c.verificador || !c.huella) throw new Error('La entrada con huella no está activada.');
+  const secreto = await usarHuella(c.huella);
+  let k: CryptoKey;
+  try {
+    const { k: guardada } = await descifrar<{ k: string }>(await claveDeSecreto(secreto), c.huella.envuelta);
+    k = await importarClave(deBase64(guardada));
+    await descifrar(k, c.verificador);
+  } catch {
+    throw new Error('No se pudo abrir con la huella o la cara. Entrá con tu contraseña.');
+  }
+  clave = k;
+  claveDebil = false;
 }
 
 /** Copia de seguridad siempre cifrada con la contraseña que se elija para el archivo. */

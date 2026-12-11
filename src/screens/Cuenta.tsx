@@ -3,6 +3,7 @@ import type { Contexto } from '../App';
 import type { Docente } from '../types';
 import {
   activarCifrado,
+  activarHuella,
   borrarTodo,
   cambiarClave,
   desactivarCifrado,
@@ -10,7 +11,9 @@ import {
   guardarConfig,
   guardarRegistro,
   importarBackup,
+  quitarHuella,
 } from '../lib/db';
+import { huellaDisponible } from '../lib/huella';
 import { datosPersistentes, pedirPersistencia } from '../lib/almacenamiento';
 import { hoyISO } from '../lib/saldos';
 import { problemaClave } from '../lib/claves';
@@ -46,9 +49,12 @@ export default function Cuenta({ ctx, onDocente, onBloquear }: { ctx: Contexto; 
   const [bArchivo, setBArchivo] = useState<File | null>(null);
 
   const [persistente, setPersistente] = useState<boolean | null>(null);
+  const [hayLector, setHayLector] = useState(false);
+  const [pHuella, setPHuella] = useState('');
   useEffect(() => {
     carpetaElegida().then(setCarpeta);
     datosPersistentes().then(setPersistente);
+    huellaDisponible().then(setHayLector);
   }, []);
 
   const ok = (m: string) => {
@@ -101,7 +107,22 @@ export default function Cuenta({ ctx, onDocente, onBloquear }: { ctx: Contexto; 
       setP1('');
       setP2('');
       setPActual('');
-      ok('Contraseña cambiada.');
+      ok(ctx.config.huella ? 'Contraseña cambiada. Si querés seguir entrando con huella o cara, volvé a activarlo abajo.' : 'Contraseña cambiada.');
+    });
+
+  const ponerHuella = () =>
+    correr(async () => {
+      await activarHuella(pHuella);
+      setPHuella('');
+      await ctx.recargar();
+      ok('Listo: la próxima vez podés entrar con tu huella o tu cara. Tu contraseña sigue sirviendo siempre.');
+    });
+
+  const sacarHuella = () =>
+    correr(async () => {
+      await quitarHuella();
+      await ctx.recargar();
+      ok('Se quitó la entrada con huella o cara. Entrás con tu contraseña.');
     });
 
   const sacarClave = () =>
@@ -253,6 +274,29 @@ export default function Cuenta({ ctx, onDocente, onBloquear }: { ctx: Contexto; 
               <button className="btn-sec w-full" onClick={onBloquear}>
                 Bloquear ahora
               </button>
+            )}
+            {hayLector && (
+              <>
+                <h4 className="pt-2 text-base font-bold">Entrar con huella o cara</h4>
+                {ctx.config.huella ? (
+                  <>
+                    <p className="text-base">Activado en este dispositivo. Si el lector falla o cambiás de celular, entrás con tu contraseña.</p>
+                    <button className="btn-sec w-full" onClick={sacarHuella} disabled={trabajando}>
+                      Quitar la huella o cara
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <p className="text-base">Opcional: abrí la app con tu huella o tu cara en vez de escribir la contraseña. La contraseña sigue sirviendo siempre.</p>
+                    <Campo etiqueta="Tu contraseña (para confirmar que sos vos)">
+                      {(p) => <input {...p} type="password" autoComplete="current-password" value={pHuella} onChange={(e) => setPHuella(e.target.value)} />}
+                    </Campo>
+                    <button className="btn-primario w-full" onClick={ponerHuella} disabled={trabajando || !pHuella}>
+                      Activar huella o cara
+                    </button>
+                  </>
+                )}
+              </>
             )}
             <h4 className="pt-2 text-base font-bold">Cambiar contraseña</h4>
             <Campo etiqueta="Contraseña actual">
