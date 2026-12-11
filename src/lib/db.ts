@@ -240,6 +240,20 @@ export async function exportarBackup(password: string): Promise<string> {
   return JSON.stringify({ app: 'licencias-docentes-tucuman', v: 1, sal, iteraciones: ITERACIONES, ...sobre });
 }
 
+/**
+ * Copia para la mudanza de quien ya entra con contraseña: se cifra con la misma clave de los datos,
+ * así no tiene que inventar otra y en la app nueva la abre con su contraseña de siempre.
+ */
+export async function exportarConClaveActual(): Promise<string> {
+  const c = await leerConfig();
+  if (!c.cifrado || !clave) throw new Error('Entrá con tu contraseña para descargar tus datos.');
+  const todos = await bd.registros.toArray();
+  const planos = await Promise.all(todos.map(async (r) => ({ id: r.id, tabla: r.tabla, ts: r.ts, valor: await abrir(r) })));
+  const sobre = await cifrar(clave, planos);
+  await guardarConfig({ ultimaCopia: new Date().toISOString() });
+  return JSON.stringify({ app: 'licencias-docentes-tucuman', v: 1, sal: c.sal, iteraciones: c.iteraciones, ...sobre });
+}
+
 export async function importarBackup(texto: string, password: string): Promise<number> {
   let b: { app?: string; sal?: unknown; iteraciones?: unknown; iv?: unknown; data?: unknown };
   try {

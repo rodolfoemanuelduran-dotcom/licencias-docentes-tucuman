@@ -30,9 +30,9 @@ Antes: los cambios de la rama `mejoras-datos-seguridad` tienen que estar en `mai
 
 **Pasar mis datos** muestra tres pasos:
 
-1. Escribir una contraseña para el archivo (puede ser la de siempre) y tocar **Descargar mis datos**. El archivo sale cifrado.
+1. Tocar **Descargar mis datos**. Quien ya entra con contraseña no escribe nada: el archivo sale protegido con esa misma contraseña. Quien no tiene, inventa una para el archivo.
 2. Tocar **Abrir la app nueva**.
-3. En la app nueva, aceptar las condiciones, tocar **Traer mis datos**, elegir el archivo y escribir la misma contraseña.
+3. En la app nueva, aceptar las condiciones, tocar **Traer mis datos**, elegir el archivo y escribir la contraseña.
 
 Los datos no pasan por internet: el archivo queda en el celular o la computadora del docente. Si tenía contraseña o huella, se activan de nuevo en la app nueva, desde Cuenta.
 

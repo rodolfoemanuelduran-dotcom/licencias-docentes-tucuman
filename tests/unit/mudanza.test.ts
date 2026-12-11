@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it } from 'vitest';
 import * as publicada from './legado/db-publicada';
-import { activarCifrado, bloquear, borrarTodo, exportarBackup, guardarConfig, guardarRegistro, importarBackup, leerConfig, leerRegistro, listarRegistros } from '../../src/lib/db';
+import { activarCifrado, bloquear, borrarTodo, desbloquear, exportarBackup, exportarConClaveActual, guardarConfig, guardarRegistro, importarBackup, leerConfig, leerRegistro, listarRegistros } from '../../src/lib/db';
 import { DIAS_SIN_AVISO, DIRECCION_NUEVA, direccionValida, enDireccionAnterior, mostrarAvisoMudanza, mostrarTraerDatos } from '../../src/lib/mudanza';
 
 const ANTERIOR = 'https://rodolfoemanuelduran-dotcom.github.io/licencias-docentes-tucuman/#/';
@@ -106,6 +106,32 @@ describe('los datos llegan completos', () => {
     expect(c.huella).toBeNull();
     expect(c.cifrado).toBe(false);
     expect((await listarRegistros('licencia'))[0]).toEqual(LICENCIA);
+  });
+
+  it('quien entra con contraseña descarga en un toque y abre allá con su contraseña de siempre', async () => {
+    // Datos guardados con la versión publicada hoy y una contraseña corta de las de antes.
+    await publicada.guardarConfig({ consentimiento: true });
+    await publicada.guardarRegistro('docente', 'perfil', PERFIL);
+    await publicada.guardarRegistro('licencia', LICENCIA.id, LICENCIA);
+    await publicada.activarCifrado('laura1');
+    publicada.bloquear();
+
+    await desbloquear('laura1'); // la versión nueva abre igual
+    const archivo = await exportarConClaveActual();
+    expect(archivo).not.toContain('28999111');
+
+    bloquear();
+    await borrarTodo();
+    await guardarConfig({ consentimiento: true });
+    await expect(importarBackup(archivo, 'otra')).rejects.toThrow('Contraseña incorrecta');
+    expect(await importarBackup(archivo, 'laura1')).toBe(2);
+    expect(await leerRegistro('docente', 'perfil')).toEqual(PERFIL);
+    expect((await listarRegistros('licencia'))[0]).toEqual(LICENCIA);
+  });
+
+  it('sin entrar no se puede descargar con la clave actual', async () => {
+    await guardarRegistro('docente', 'perfil', PERFIL);
+    await expect(exportarConClaveActual()).rejects.toThrow('Entrá con tu contraseña');
   });
 
   it('con la contraseña equivocada no se guarda nada', async () => {

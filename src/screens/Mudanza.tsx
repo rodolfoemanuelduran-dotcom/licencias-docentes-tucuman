@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { Contexto } from '../App';
-import { exportarBackup, importarBackup } from '../lib/db';
+import { exportarBackup, exportarConClaveActual, importarBackup } from '../lib/db';
 import { descargarCopia } from '../lib/archivo';
 import { problemaClave } from '../lib/claves';
 import { hoyISO } from '../lib/saldos';
@@ -52,12 +52,19 @@ function Salir({ ctx }: { ctx: Contexto }) {
   const [bajado, setBajado] = useState('');
   const { trabajando, error, correr } = useTrabajo();
 
+  const conClave = ctx.config.cifrado;
   const bajar = () =>
     correr(async () => {
-      const debil = problemaClave(clave, ctx.docente);
-      if (debil) throw new Error(`Contraseña del archivo: ${debil}`);
+      let texto: string;
+      if (conClave) {
+        texto = await exportarConClaveActual();
+      } else {
+        const debil = problemaClave(clave, ctx.docente);
+        if (debil) throw new Error(`Contraseña del archivo: ${debil}`);
+        texto = await exportarBackup(clave);
+      }
       const nombre = `copia-licencias-${hoyISO()}.json`;
-      descargarCopia(await exportarBackup(clave), nombre);
+      descargarCopia(texto, nombre);
       setBajado(nombre);
       await ctx.recargar();
     });
@@ -71,14 +78,15 @@ function Salir({ ctx }: { ctx: Contexto }) {
       </p>
 
       <Paso n={1} titulo="Descargá tus datos">
-        <Campo
-          etiqueta="Contraseña para el archivo"
-          ayuda={ctx.config.cifrado ? 'Podés usar la misma con la que entrás. La vas a escribir otra vez en la app nueva.' : 'Inventá una y anotala: la vas a escribir otra vez en la app nueva.'}
-        >
-          {(p) => <input {...p} type="password" autoComplete="off" value={clave} onChange={(e) => setClave(e.target.value)} />}
-        </Campo>
+        {conClave ? (
+          <p className="text-base">El archivo sale protegido con tu contraseña de siempre. En la app nueva la vas a escribir para abrirlo.</p>
+        ) : (
+          <Campo etiqueta="Contraseña para el archivo" ayuda="Inventá una y anotala: la vas a escribir en la app nueva para abrir el archivo.">
+            {(p) => <input {...p} type="password" autoComplete="off" value={clave} onChange={(e) => setClave(e.target.value)} />}
+          </Campo>
+        )}
         {error && <Aviso tipo="error">{error}</Aviso>}
-        <button className="btn-primario w-full" disabled={trabajando || !clave} onClick={bajar}>
+        <button className="btn-primario w-full" disabled={trabajando || (!conClave && !clave)} onClick={bajar}>
           Descargar mis datos
         </button>
         {bajado && <Aviso>Listo: se descargó el archivo {bajado}. Buscalo en tus descargas.</Aviso>}
@@ -95,7 +103,7 @@ function Salir({ ctx }: { ctx: Contexto }) {
 
       <Paso n={3} titulo="Traé tus datos allá">
         <p className="text-base">
-          En la app nueva aceptá las condiciones y tocá <strong>Traer mis datos</strong>. Elegí el archivo que descargaste y escribí la misma contraseña.
+          En la app nueva aceptá las condiciones y tocá <strong>Traer mis datos</strong>. Elegí el archivo que descargaste y escribí {conClave ? 'tu contraseña de siempre' : 'la contraseña que elegiste'}.
         </p>
         <p className="text-base">
           Cuando veas tus licencias allá, instalá la app nueva en la pantalla de inicio. Si querés, después borrá los datos de esta dirección desde Cuenta.
@@ -143,8 +151,8 @@ function Traer({ ctx }: { ctx: Contexto }) {
     <div className="mx-auto max-w-2xl space-y-4">
       <h2 className="text-2xl font-bold">Traer tus datos</h2>
       <p className="text-base">
-        Si ya usabas la app en la dirección anterior, allá tocá <strong>Pasar mis datos</strong> y descargá el archivo. Después elegilo acá y escribí la misma
-        contraseña.
+        Si ya usabas la app en la dirección anterior, allá tocá <strong>Pasar mis datos</strong> y descargá el archivo. Después elegilo acá y escribí la
+        contraseña: la de siempre, o la que elegiste para el archivo.
       </p>
       <section className="tarjeta space-y-3">
         <Campo etiqueta="Archivo con tus datos" ayuda="Usá solo un archivo que descargaste vos.">
