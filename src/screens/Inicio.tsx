@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { Contexto } from '../App';
-import { listarRegistros } from '../lib/db';
+import { contraseñaDebil, listarRegistros } from '../lib/db';
 import { buscarTipo } from '../lib/catalogo';
 import { VERSION } from '../lib/actualizacion';
 import { categoriaDe, type Licencia } from '../types';
@@ -47,6 +47,14 @@ export default function Inicio({ ctx }: { ctx: Contexto }) {
           Si se borran los datos del navegador o cambiás de celular, sin copia se pierde todo.
           <button className="btn-sec mt-2 w-full" onClick={() => ctx.irA('cuenta')}>
             Hacer la copia en Cuenta
+          </button>
+        </Aviso>
+      )}
+      {contraseñaDebil() && (
+        <Aviso tipo="alerta">
+          Tu contraseña es fácil de adivinar si alguien se lleva una copia de tus datos. Cuando quieras, podés cambiarla por una más larga: tus datos quedan igual.
+          <button className="btn-sec mt-2 w-full" onClick={() => ctx.irA('cuenta')}>
+            Cambiar la contraseña en Cuenta
           </button>
         </Aviso>
       )}

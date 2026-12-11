@@ -9,7 +9,9 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { activarCifrado, bd, borrarTodo, exportarBackup, guardarRegistro, importarBackup, leerRegistro } from '../../src/lib/db';
 import { problemaClave } from '../../src/lib/claves';
 import { limpiarImportado } from '../../src/lib/importar';
-import { quitarAcciones } from '../../src/lib/pdf/adjuntos';
+import { agregarAdjuntos, quitarExif } from '../../src/lib/pdf/adjuntos';
+import { generarParte } from '../../src/lib/pdf/generarPDF';
+import { aBase64 } from '../../src/lib/cripto';
 
 const DOCENTE = { apellido: 'Prueba', nombres: 'Ana Inventada', dni: '30111222', domicilio: 'Calle Falsa 123', escuelas: [], firma: '' };
 
@@ -86,27 +88,58 @@ describe('copia de seguridad trucada', () => {
   });
 });
 
-describe('PDF adjunto con código escondido', () => {
-  it('se quitan las acciones automáticas y los enlaces con JavaScript', async () => {
+describe('PDF adjunto con código o archivos escondidos', () => {
+  async function pdfMalicioso(): Promise<Uint8Array> {
     const malo = await PDFDocument.create();
+    malo.setAuthor('Autor secreto del adjunto');
     const page = malo.addPage([200, 200]);
-    const js = (codigo: string) => malo.context.obj({ Type: 'Action', S: 'JavaScript', JS: PDFString.of(codigo) });
-    page.node.set(PDFName.of('AA'), malo.context.obj({ O: js('robar()') }));
-    const enlaceJs = malo.context.obj({ Type: 'Annot', Subtype: 'Link', Rect: [0, 0, 50, 50], A: js('robar()') });
+    const js = (codigo: string) => malo.context.register(malo.context.obj({ Type: 'Action', S: 'JavaScript', JS: PDFString.of(codigo) }));
+    page.node.set(PDFName.of('AA'), malo.context.obj({ O: js('robarDatosPagina()') }));
+    const enlaceJs = malo.context.obj({ Type: 'Annot', Subtype: 'Link', Rect: [0, 0, 50, 50], A: js('robarDatosEnlace()') });
     const enlaceWeb = malo.context.obj({ Type: 'Annot', Subtype: 'Link', Rect: [60, 0, 110, 50], A: { S: 'URI', URI: PDFString.of('https://example.org') } });
-    page.node.set(PDFName.of('Annots'), malo.context.obj([enlaceJs, enlaceWeb]));
-    const bytes = await malo.save();
+    const archivo = malo.context.register(malo.context.flateStream('ARCHIVO-ESCONDIDO', { Type: 'EmbeddedFile' }));
+    const adjunto = malo.context.obj({ Type: 'Annot', Subtype: 'FileAttachment', Rect: [120, 0, 140, 20], FS: { Type: 'Filespec', F: PDFString.of('x.exe'), EF: { F: archivo } } });
+    page.node.set(PDFName.of('Annots'), malo.context.obj([enlaceJs, enlaceWeb, adjunto]));
+    return malo.save({ useObjectStreams: false });
+  }
 
+  it('el parte final no lleva JavaScript, archivos escondidos ni datos del autor del adjunto', async () => {
     const parte = await PDFDocument.create();
-    const src = await PDFDocument.load(bytes);
-    const [copia] = await parte.copyPages(src, [0]);
-    parte.addPage(quitarAcciones(copia));
-    const final = await PDFDocument.load(await parte.save());
-    const nodo = final.getPage(0).node;
+    await agregarAdjuntos(parte, [{ id: 'a', nombre: 'malo.pdf', tipo: 'pdf', mime: 'application/pdf', datos: aBase64(await pdfMalicioso()) }]);
+    const bytes = await parte.save({ useObjectStreams: false });
+    const crudo = new TextDecoder('latin1').decode(bytes);
+    expect(crudo).not.toMatch(/JavaScript|robarDatos|EmbeddedFile|FileAttachment|Autor secreto/);
+    const nodo = (await PDFDocument.load(bytes)).getPage(0).node;
     expect(nodo.get(PDFName.of('AA'))).toBeUndefined();
     const annots = nodo.lookup(PDFName.of('Annots'), PDFArray);
     const acciones = annots.asArray().map((_, i) => annots.lookup(i, PDFDict).lookupMaybe(PDFName.of('A'), PDFDict)?.get(PDFName.of('S'))?.toString());
     expect(acciones).toEqual([undefined, '/URI']);
+  });
+
+  it('el parte no guarda fecha, programa ni autor en sus datos ocultos', async () => {
+    const bytes = await generarParte({ id: 'l', docente: { apellido: 'Inventada', nombres: 'Ana', dni: '30111222', escuelas: [], firma: '' }, adjuntos: [] } as never);
+    const info = await PDFDocument.load(bytes, { updateMetadata: false });
+    expect(info.getCreationDate()).toBeUndefined();
+    expect(info.getModificationDate()).toBeUndefined();
+    expect(info.getProducer()).toBeUndefined();
+    expect(info.getCreator()).toBeUndefined();
+    expect(info.getAuthor()).toBeUndefined();
+  });
+});
+
+describe('fotos con datos ocultos', () => {
+  it('se quitan el GPS y los comentarios de una foto JPEG, y la imagen queda igual', () => {
+    const seg = (marca: number, texto: string) => {
+      const t = new TextEncoder().encode(texto);
+      return [0xff, marca, (t.length + 2) >> 8, (t.length + 2) & 0xff, ...t];
+    };
+    const imagen = [0xff, 0xda, 0x00, 0x02, 1, 2, 3, 0xff, 0xd9];
+    const jpg = new Uint8Array([0xff, 0xd8, ...seg(0xe0, 'JFIF'), ...seg(0xe1, 'Exif GPS -26.8 -65.2'), ...seg(0xfe, 'comentario'), ...seg(0xdb, 'tabla'), ...imagen]);
+    const limpio = new TextDecoder('latin1').decode(quitarExif(jpg));
+    expect(limpio).not.toMatch(/GPS|comentario/);
+    expect(limpio).toContain('JFIF');
+    expect(limpio).toContain('tabla');
+    expect(limpio.endsWith(new TextDecoder('latin1').decode(new Uint8Array(imagen)))).toBe(true);
   });
 });
 

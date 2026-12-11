@@ -1,5 +1,6 @@
 import Dexie, { type Table } from 'dexie';
 import { limpiarImportado } from './importar';
+import { problemaClave } from './claves';
 import { ITERACIONES, cifrar, derivarClave, descifrar, nuevaSal, type Sobre } from './cripto';
 
 type Tabla = 'docente' | 'licencia';
@@ -45,6 +46,12 @@ class BD extends Dexie {
 export const bd = new BD();
 
 let clave: CryptoKey | null = null;
+/** La contraseña con que se abrió la app es fácil de adivinar. Solo se avisa: nunca se obliga a cambiarla. */
+let claveDebil = false;
+
+export function contraseñaDebil(): boolean {
+  return clave !== null && claveDebil;
+}
 
 export async function leerConfig(): Promise<Config> {
   const m = await bd.meta.get('config');
@@ -75,6 +82,7 @@ export async function desbloquear(password: string): Promise<void> {
     throw new Error('Contraseña incorrecta.');
   }
   clave = k;
+  claveDebil = problemaClave(password) !== null;
 }
 
 async function envolver(valor: unknown): Promise<unknown> {
@@ -160,6 +168,7 @@ export async function activarCifrado(password: string): Promise<void> {
   const k = await derivarClave(password, sal, ITERACIONES);
   const verificador = await cifrar(k, { ok: true });
   await reescribir(k, { cifrado: true, sal, iteraciones: ITERACIONES, verificador });
+  claveDebil = problemaClave(password) !== null;
 }
 
 export async function desactivarCifrado(): Promise<void> {
@@ -173,6 +182,7 @@ export async function cambiarClave(actual: string, nueva: string): Promise<void>
   const k = await derivarClave(nueva, sal, ITERACIONES);
   const verificador = await cifrar(k, { ok: true });
   await reescribir(k, { sal, iteraciones: ITERACIONES, verificador });
+  claveDebil = problemaClave(nueva) !== null;
 }
 
 /** Copia de seguridad siempre cifrada con la contraseña que se elija para el archivo. */

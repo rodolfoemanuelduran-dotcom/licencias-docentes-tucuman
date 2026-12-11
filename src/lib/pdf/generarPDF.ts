@@ -34,9 +34,9 @@ export function datosDelParte(entrada: Licencia, escuela?: Escuela): DatosParte 
 }
 
 async function nuevoDocumento(titulo: string): Promise<PDFDocument> {
-  const doc = await PDFDocument.create();
+  // Sin fechas, autor ni programa en los datos ocultos del archivo: solo el título del documento.
+  const doc = await PDFDocument.create({ updateMetadata: false });
   doc.setTitle(titulo);
-  doc.setProducer('Licencias Docentes Tucumán (herramienta independiente)');
   return doc;
 }
 

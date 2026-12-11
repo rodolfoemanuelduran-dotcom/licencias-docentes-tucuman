@@ -34,8 +34,9 @@ function limpiarAdjunto(a: unknown): Record<string, unknown> | null {
   if (!esObjeto(a)) return null;
   const tipo = MIMES[String(a.mime)];
   if (!tipo || typeof a.datos !== 'string' || a.datos.length > MAX_ADJUNTO * 1.4 || !BASE64.test(a.datos)) return null;
-  const categoria = ['certificado', 'sesop', 'otro'].includes(String(a.categoria)) ? a.categoria : 'otro';
-  return { id: String(a.id ?? crypto.randomUUID()).slice(0, 100), nombre: String(a.nombre ?? 'adjunto').slice(0, 200), tipo, mime: a.mime, datos: a.datos, categoria };
+  const limpio: Record<string, unknown> = { id: String(a.id ?? crypto.randomUUID()).slice(0, 100), nombre: String(a.nombre ?? 'adjunto').slice(0, 200), tipo, mime: a.mime, datos: a.datos };
+  if (['certificado', 'sesop', 'otro'].includes(String(a.categoria))) limpio.categoria = a.categoria;
+  return limpio;
 }
 
 function limpiarDocente(d: Record<string, unknown>): Record<string, unknown> {
